@@ -181,8 +181,12 @@ wss.on("connection", (ws, req) => {
     }
 
     if (msg.type === "pass") {
-      // Only Host (0) or Offense (1..15) can pass
+      // Host (0) can pass from any player; Offense (1..15) can ONLY pass if THEY currently hold the ball
       if (ws.role === null || ws.role < 0) return;
+      if (ws.role > 0 && state.ballCarrierId !== ("p" + ws.role)) {
+        ws.send(JSON.stringify({ type: "error", message: "Only the current ball carrier or Host can pass." }));
+        return;
+      }
       const target = state.tokens[msg.toId];
       if (!target || target.kind !== "offense") return;
       const ball = state.tokens.ball;

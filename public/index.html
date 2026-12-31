@@ -1438,18 +1438,25 @@
     const hit = findTokenAt(pt.x, pt.y);
     if (!hit) return;
 
-    // Track potential click-to-pass target (Host or Offense only)
-    if (hit.kind === "offense" && activeRole >= 0) {
+    // Track potential click-to-pass target (Host can pass from anyone; player ONLY if they hold the ball)
+    if (hit.kind === "offense" && canPassBall()) {
       pendingPassTarget = hit;
     }
 
     // If a numbered player is selected, they can ONLY drag their own piece
     if (!canControl(hit)) {
-      if (hit.kind === "offense" && activeRole >= 0 && hit.id !== ballCarrierId) {
-        // Allow quick tap to pass even though they cannot drag this teammate!
-        pendingPassTarget = hit;
+      if (hit.kind === "offense" && hit.id !== ballCarrierId) {
+        if (canPassBall()) {
+          pendingPassTarget = hit;
+        } else if (activeRole > 0) {
+          const carrierNum = ballCarrierId ? ballCarrierId.slice(1) : "?";
+          showToast("Only #" + carrierNum + " or Host can pass the ball");
+        } else {
+          showToast("Only Host can move other players or defenders");
+        }
       } else if (hit.kind === "ball" && ballCarrierId) {
-        showToast(activeRole < 0 ? "Only Host or Offense can move the ball" : "Ball is stuck — tap another blue player to pass!");
+        const carrierNum = ballCarrierId.slice(1);
+        showToast(activeRole < 0 ? "Only Host or #" + carrierNum + " can pass the ball" : "Only #" + carrierNum + " or Host can pass the ball");
       } else {
         showToast("Only Host can move other players or defenders");
       }
@@ -1494,10 +1501,21 @@
     }
   });
 
+  function canPassBall() {
+    if (activeRole === 0) return true; // Host can make any player pass
+    if (activeRole > 0) return ballCarrierId === ("p" + activeRole); // Player can ONLY pass if THEY have the ball
+    return false;
+  }
+
   function passBallTo(target) {
     const b = tokens.find(function(t) { return t.kind === "ball"; });
     if (!b || !target || target.kind !== "offense") return;
     if (target.id === ballCarrierId) return;
+    if (!canPassBall()) {
+      const carrierNum = ballCarrierId ? ballCarrierId.slice(1) : "?";
+      showToast(activeRole < 0 ? "Only the ball carrier or Host can pass" : "Only #" + carrierNum + " or Host can pass right now");
+      return;
+    }
     passAnim = {
       fromX: b.x,
       fromY: b.y,
