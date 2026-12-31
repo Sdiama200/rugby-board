@@ -1,0 +1,1909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Rugby 15v15 Strategy Board</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #f59e0b;
+    --accent-hover: #fbbf24;
+    --offense: #2563eb;
+    --offense-dark: #1d4ed8;
+    --defense: #dc2626;
+    --defense-dark: #991b1b;
+    --green: #16a34a;
+    --pitch-a: #1e7a3c;
+    --pitch-b: #1a6d35;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Top Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--panel-border);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    min-height: 52px;
+    z-index: 10;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    margin-right: 4px;
+  }
+  .brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(245, 158, 11, 0.7);
+  }
+
+  .sep {
+    width: 1px;
+    height: 24px;
+    background: var(--panel-border);
+    flex-shrink: 0;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid var(--panel-border);
+    background: #0f172a;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    flex-shrink: 0;
+  }
+  .btn:hover { background: #273449; border-color: #475569; }
+  .btn:active { transform: scale(0.97); }
+  .btn.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+  .btn.primary {
+    background: var(--green);
+    border-color: #22c55e;
+    color: #fff;
+  }
+  .btn.primary:hover { background: #15803d; }
+  .btn.danger:hover {
+    background: #7f1d1d;
+    border-color: #ef4444;
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  select.ctrl {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    outline: none;
+  }
+  select.ctrl:hover { border-color: #475569; }
+
+  .color-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.12s;
+  }
+  .color-swatch.active {
+    border-color: #fff;
+    transform: scale(1.18);
+  }
+
+  /* Main Board Area */
+  .board-wrap {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0b1220;
+    padding: 8px;
+  }
+
+  canvas#pitchCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    box-shadow: 0 10px 32px rgba(0,0,0,0.45);
+    cursor: grab;
+    touch-action: none;
+  }
+  canvas#pitchCanvas.drawing {
+    cursor: crosshair;
+  }
+  canvas#pitchCanvas.dragging {
+    cursor: grabbing;
+  }
+
+  /* Bottom Status Bar */
+  .statusbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 12px;
+    background: var(--panel);
+    border-top: 1px solid var(--panel-border);
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 36px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .statusbar::-webkit-scrollbar { display: none; }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .role-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 11px;
+    color: #fff;
+    background: var(--offense);
+  }
+  .role-badge.coach {
+    background: var(--accent);
+    color: #0f172a;
+  }
+  .role-badge.defense {
+    background: var(--defense);
+    color: #fff;
+  }
+
+  /* Play Controls Group */
+  .phase-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  /* Modal Lobby / Waiting Room */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 14, 26, 0.84);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+  .overlay.hidden { display: none; }
+
+  .modal {
+    width: 100%;
+    max-width: 580px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #131c31;
+    border: 1px solid #334155;
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+  }
+  .modal h1 {
+    margin: 0 0 6px 0;
+    font-size: 20px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal p.sub {
+    margin: 0 0 16px 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 14px 0 8px 0;
+  }
+
+  .coach-card {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid #334155;
+    background: #1e293b;
+    color: #fff;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .coach-card:hover { background: #26344a; }
+  .coach-card.selected {
+    border-color: var(--accent);
+    background: rgba(245, 158, 11, 0.14);
+  }
+  .coach-title { font-weight: 800; font-size: 14px; }
+  .coach-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .jersey-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 440px) {
+    .jersey-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  .jersey-btn {
+    border: 1.5px solid #334155;
+    background: #1e293b;
+    color: #f8fafc;
+    border-radius: 10px;
+    padding: 9px 6px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    transition: border-color 0.15s, background 0.15s, transform 0.08s;
+  }
+  .jersey-btn:hover { background: #273549; border-color: #60a5fa; }
+  .jersey-btn.selected {
+    border-color: var(--accent);
+    background: rgba(37, 99, 235, 0.28);
+  }
+  .jersey-btn.def-btn:hover { background: #2d1f26; border-color: #f87171; }
+  .jersey-btn.def-btn.selected {
+    border-color: var(--accent);
+    background: rgba(220, 38, 38, 0.32);
+  }
+  .jersey-btn.taken, .coach-card.taken {
+    opacity: 0.42;
+    cursor: not-allowed;
+    filter: grayscale(0.4);
+  }
+  .jersey-num { font-size: 16px; font-weight: 800; }
+  .jersey-pos { font-size: 10px; color: var(--muted); white-space: nowrap; }
+
+  .modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 18px;
+    flex-wrap: wrap;
+  }
+  .hint-text {
+    font-size: 11px;
+    color: var(--muted);
+    flex: 1;
+    min-width: 180px;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 48px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(15, 23, 42, 0.94);
+    color: #f8fafc;
+    border: 1px solid #475569;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 40;
+    white-space: nowrap;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Toolbar -->
+  <div class="toolbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Rugby Strategy</span>
+    </div>
+
+    <div class="sep"></div>
+
+    <button id="openLobbyBtn" class="btn" title="Choose Host/Coach or Player 1-15">Waiting Room</button>
+    <span id="onlineBadge" class="btn" style="cursor:default;background:#0b1220;border-color:#334155;color:#34d399;font-size:11px;">Live: 1/31</span>
+
+    <div class="sep"></div>
+
+    <button id="toolMoveBtn" class="btn active" title="Drag your piece or click another blue player to pass">Move &amp; Pass</button>
+    <button id="toolDrawBtn" class="btn" title="Draw running or passing arrows">Arrow</button>
+    <div id="swatchRow" style="display:inline-flex;align-items:center;gap:5px;">
+      <button class="color-swatch active" data-color="#facc15" style="background:#facc15" title="Yellow arrow"></button>
+      <button class="color-swatch" data-color="#ffffff" style="background:#ffffff" title="White arrow"></button>
+      <button class="color-swatch" data-color="#fb7185" style="background:#fb7185" title="Red arrow"></button>
+    </div>
+    <button id="undoArrowBtn" class="btn" title="Undo last arrow">Undo</button>
+    <button id="clearArrowsBtn" class="btn" title="Clear all arrows">Clear Lines</button>
+
+    <div class="sep"></div>
+
+    <button id="viewToggleBtn" class="btn" title="Switch between Landscape and Vertical pitch view">View: Auto</button>
+    <button id="muteBtn" class="btn" title="Toggle sound">Sound: On</button>
+  </div>
+
+  <!-- Interactive Pitch Canvas -->
+  <div class="board-wrap" id="boardWrap">
+    <canvas id="pitchCanvas"></canvas>
+  </div>
+
+  <!-- Bottom Status & Phase Replay Bar -->
+  <div class="statusbar">
+    <div class="status-pill">
+      <span>Active Role:</span>
+      <span id="roleBadge" class="role-badge coach">Coach (Ball + Defense 1–15)</span>
+      <span id="selectedHint" style="color:#cbd5e1;">Drag any piece or use arrow/WASD keys</span>
+    </div>
+
+    <div class="phase-group">
+      <span id="phaseLabel">Phases: 1</span>
+      <button id="savePhaseBtn" class="btn" style="padding:4px 8px;font-size:11px;">+ Save Phase</button>
+      <button id="playPhaseBtn" class="btn primary" style="padding:4px 9px;font-size:11px;">Play Move</button>
+      <button id="resetPhaseBtn" class="btn danger" style="padding:4px 8px;font-size:11px;">Reset Phases</button>
+    </div>
+  </div>
+</div>
+
+<!-- Waiting Room / Role Picker Modal -->
+<div id="lobbyOverlay" class="overlay">
+  <div class="modal">
+    <h1><span class="brand-dot"></span> Rugby Room</h1>
+    <p class="sub">Pick your role below. <strong>Host / Coach</strong> controls the ball and all pieces. Choose any blue offensive figurine (1–15) or red defensive circle (1–15) to control just that player.</p>
+
+    <div class="section-label">Player 1 / Coach</div>
+    <button id="coachCard" class="coach-card selected" type="button">
+      <div>
+        <div class="coach-title">Coach — Ball &amp; Defense (1–15)</div>
+        <div class="coach-desc">Move the ball, all 15 red defensive circles (1–15), and override any offensive player.</div>
+      </div>
+      <span style="font-size:12px;font-weight:700;color:#fbbf24;">HOST</span>
+    </button>
+
+    <div class="section-label">Offensive Players — Blue Figurines (1–15)</div>
+    <div id="jerseyGrid" class="jersey-grid"></div>
+
+    <div class="section-label">Defensive Players — Red Circles (1–15)</div>
+    <div id="defJerseyGrid" class="jersey-grid"></div>
+
+    <div class="modal-footer">
+      <div class="hint-text"><strong>Host</strong> can move all pieces. Numbered players move only their own figurine and tap another blue player to pass.</div>
+      <button id="startFieldBtn" class="btn primary" style="padding:10px 18px;font-size:13px;">Enter Field</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(function() {
+  "use strict";
+
+  // Virtual pitch coordinate system (100m + 10m in-goals = 120x70)
+  const WORLD_W = 120;
+  const WORLD_H = 70;
+  const IN_GOAL = 10;
+
+  const RUGBY_POSITIONS = [
+    "", "Loosehead", "Hooker", "Tighthead", "Lock", "Lock",
+    "Blindside", "Openside", "Number 8", "Scrum-half", "Fly-half",
+    "Left Wing", "Inside Ctr", "Outside Ctr", "Right Wing", "Fullback"
+  ];
+
+  // App state
+  let activeRole = 0; // 0 = Host/Coach (all pieces), 1..15 = Offense #1-15, -1..-15 = Defense #1-15
+  let tool = "move"; // "move" | "draw"
+  let ballCarrierId = null; // e.g. "p9" when ball is stuck to an offensive player
+  let passAnim = null; // { fromX, fromY, toId, start, duration }
+  let arrowColor = "#facc15";
+  let viewMode = "auto"; // "auto" | "landscape" | "portrait"
+  let soundOn = true;
+  let currentFormation = "kickoff";
+
+  // Entities: 1 ball + 15 offense (1..15) + 15 defense (D0..D14)
+  let tokens = [];
+  let arrows = [];
+  let activeArrow = null;
+
+  // Phase replay
+  let phases = [];
+  let isPlaying = false;
+  let playStartTime = 0;
+  let playSegmentIndex = 0;
+  const SEGMENT_MS = 1200;
+
+  // Dragging & keyboard state
+  let draggingToken = null;
+  let dragOffset = { x: 0, y: 0 };
+  let pointerDownClient = null;
+  let pointerMovedPx = 0;
+  let pendingPassTarget = null;
+  let selectedToken = null;
+  const keys = {};
+
+  // Canvas & layout metrics
+  const MIN_PLAYER_DIST = 4.15; // meters — keeps figurines & red circles from overlapping
+  const canvas = document.getElementById("pitchCanvas");
+  const ctx = canvas.getContext("2d");
+  const boardWrap = document.getElementById("boardWrap");
+  let dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  let view = { x: 0, y: 0, w: 800, h: 460, scale: 1 };
+  let isPortrait = false;
+
+  // Web Audio synthesizer (no external files)
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(function() {});
+    }
+  }
+
+  function playTone(freq, duration, type, volume) {
+    if (!soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(volume || 0.06, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  function playWhistle() {
+    if (!soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const lfo = audioCtx.createOscillator();
+      const lfoGain = audioCtx.createGain();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(2950, now);
+      lfo.frequency.setValueAtTime(38, now);
+      lfoGain.gain.setValueAtTime(140, now);
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.09, now + 0.03);
+      gain.gain.setValueAtTime(0.09, now + 0.36);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.48);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      lfo.start(now);
+      osc.stop(now + 0.5);
+      lfo.stop(now + 0.5);
+    } catch (e) {}
+  }
+
+  // Toast helper
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function() {
+      el.classList.remove("show");
+    }, 2000);
+  }
+
+  // Preset formations (coordinates in meters: 0..120 x 0..70)
+  // Offense (Blue 1-15) attacks LEFT -> RIGHT (or towards right try line)
+  function buildScrum(centerY, markX) {
+    // Traditional 3-4-1 scrum pack anchored right at the ball's X position (markX)
+    const m = Math.max(18.0, Math.min(WORLD_W - 18.0, markX));
+    const c = centerY;
+    const wideRight = c < 35;
+    const dir = wideRight ? 1 : -1;
+    const blindWingY = wideRight ? 5.2 : WORLD_H - 5.2;
+
+    const clampX = function(x) { return Math.max(3.0, Math.min(WORLD_W - 3.0, x)); };
+    const clampY = function(y) { return Math.max(3.6, Math.min(WORLD_H - 3.6, y)); };
+
+    return {
+      carrierId: "p9",
+      ball: { x: m, y: c - dir * 2.0 },
+      offense: [
+        // Front row (1 Loosehead, 2 Hooker, 3 Tighthead)
+        { x: clampX(m - 2.15), y: clampY(c - 4.35) },
+        { x: clampX(m - 2.15), y: clampY(c) },
+        { x: clampX(m - 2.15), y: clampY(c + 4.35) },
+        // Locks (4 & 5 directly behind front-row gaps)
+        { x: clampX(m - 6.35), y: clampY(c - 2.18) },
+        { x: clampX(m - 6.35), y: clampY(c + 2.18) },
+        // Flankers (6 & 7 bound outside the locks)
+        { x: clampX(m - 6.35), y: clampY(c - 6.53) },
+        { x: clampX(m - 6.35), y: clampY(c + 6.53) },
+        // Number 8 at the base of the scrum
+        { x: clampX(m - 10.55), y: clampY(c) },
+        // Scrum-half (9) feeding at the scrum tunnel
+        { x: clampX(m - 3.8), y: clampY(c - dir * 10.8) },
+        // Fly-half (10) in the pocket behind the scrum
+        { x: clampX(m - 16.5), y: clampY(c + dir * 11.5) },
+        // Blindside wing (11) hugging the short touchline
+        { x: clampX(m - 20.5), y: blindWingY },
+        // Centers (12, 13) and open wing (14) on classic diagonal angle
+        { x: clampX(m - 20.8), y: clampY(c + dir * 19.2) },
+        { x: clampX(m - 24.8), y: clampY(c + dir * 26.8) },
+        { x: clampX(m - 28.8), y: clampY(c + dir * 34.4) },
+        // Fullback (15) sweeping behind
+        { x: clampX(m - 38.0), y: 35.0 }
+      ],
+      defense: [
+        // Defending front row nose-to-nose across the mark
+        { x: clampX(m + 2.15), y: clampY(c - 4.35) },
+        { x: clampX(m + 2.15), y: clampY(c) },
+        { x: clampX(m + 2.15), y: clampY(c + 4.35) },
+        // Locks (4, 5)
+        { x: clampX(m + 6.35), y: clampY(c - 2.18) },
+        { x: clampX(m + 6.35), y: clampY(c + 2.18) },
+        // Flankers (6, 7)
+        { x: clampX(m + 6.35), y: clampY(c - 6.53) },
+        { x: clampX(m + 6.35), y: clampY(c + 6.53) },
+        // Number 8
+        { x: clampX(m + 10.55), y: clampY(c) },
+        // Scrum-half (9)
+        { x: clampX(m + 3.8), y: clampY(c - dir * 10.8) },
+        // Defending backs 5m behind the #8 offside line
+        { x: clampX(m + 15.8), y: clampY(c + dir * 11.5) },
+        { x: clampX(m + 15.8), y: blindWingY },
+        { x: clampX(m + 16.2), y: clampY(c + dir * 19.2) },
+        { x: clampX(m + 16.5), y: clampY(c + dir * 26.8) },
+        { x: clampX(m + 16.8), y: clampY(c + dir * 34.4) },
+        // Fullback (15)
+        { x: clampX(m + 34.0), y: 35.0 }
+      ]
+    };
+  }
+
+  function buildLineout(isLeft, markX) {
+    // Traditional rugby lineout anchored right at the ball's X position (markX):
+    // Hooker (2) throws from touchline, 1,3,4,5,6,7,8 line up perpendicular from 5m to 15m
+    const m = Math.max(16.0, Math.min(WORLD_W - 16.0, markX));
+    const sgn = isLeft ? 1 : -1;
+    const touchY = isLeft ? 2.6 : WORLD_H - 2.6;
+    const clampX = function(x) { return Math.max(3.0, Math.min(WORLD_W - 3.0, x)); };
+    const yAt = function(distFromTouch) {
+      return Math.max(2.6, Math.min(WORLD_H - 2.6, touchY + sgn * distFromTouch));
+    };
+    const oppWingY = isLeft ? WORLD_H - 6.0 : 6.0;
+
+    return {
+      carrierId: "p2",
+      ball: { x: m, y: touchY },
+      offense: [
+        // 1 Prop / front lifter
+        { x: clampX(m - 2.4), y: yAt(6.6) },
+        // 2 Hooker throwing in on the touchline
+        { x: clampX(m), y: yAt(0.2) },
+        // 3 Prop / front-mid lifter
+        { x: clampX(m - 2.4), y: yAt(11.0) },
+        // 4 Front jumper
+        { x: clampX(m - 2.4), y: yAt(15.4) },
+        // 5 Middle jumper
+        { x: clampX(m - 2.4), y: yAt(19.8) },
+        // 6 Back pod flanker
+        { x: clampX(m - 2.4), y: yAt(24.2) },
+        // 7 Back pod flanker
+        { x: clampX(m - 2.4), y: yAt(28.6) },
+        // 8 Tail forward
+        { x: clampX(m - 2.4), y: yAt(33.0) },
+        // 9 Scrum-half receiver behind the lineout
+        { x: clampX(m - 7.2), y: yAt(17.6) },
+        // 10 Fly-half behind 10m offside line
+        { x: clampX(m - 13.0), y: yAt(27.0) },
+        // 11 Blindside wing behind 10m line
+        { x: clampX(m - 16.0), y: yAt(9.0) },
+        // 12 Inside center
+        { x: clampX(m - 16.8), y: yAt(36.0) },
+        // 13 Outside center
+        { x: clampX(m - 20.8), y: yAt(44.5) },
+        // 14 Open wing
+        { x: clampX(m - 24.5), y: oppWingY },
+        // 15 Fullback sweeping deep
+        { x: clampX(m - 36.0), y: 35.0 }
+      ],
+      defense: [
+        { x: clampX(m + 2.4), y: yAt(6.6) },
+        { x: clampX(m + 2.4), y: yAt(2.2) },
+        { x: clampX(m + 2.4), y: yAt(11.0) },
+        { x: clampX(m + 2.4), y: yAt(15.4) },
+        { x: clampX(m + 2.4), y: yAt(19.8) },
+        { x: clampX(m + 2.4), y: yAt(24.2) },
+        { x: clampX(m + 2.4), y: yAt(28.6) },
+        { x: clampX(m + 2.4), y: yAt(33.0) },
+        { x: clampX(m + 7.2), y: yAt(17.6) },
+        { x: clampX(m + 12.5), y: yAt(27.0) },
+        { x: clampX(m + 12.5), y: yAt(9.0) },
+        { x: clampX(m + 13.2), y: yAt(36.0) },
+        { x: clampX(m + 13.8), y: yAt(44.5) },
+        { x: clampX(m + 13.5), y: oppWingY },
+        { x: clampX(m + 34.0), y: 35.0 }
+      ]
+    };
+  }
+
+  function getFormationPositions(name, markX) {
+    const anchorX = (typeof markX === "number") ? markX : 60.0;
+    if (name === "scrum_middle") return buildScrum(35.0, anchorX);
+    if (name === "scrum_left") return buildScrum(19.0, anchorX);
+    if (name === "scrum_right") return buildScrum(51.0, anchorX);
+    if (name === "lineout_left") return buildLineout(true, anchorX);
+    if (name === "lineout_right") return buildLineout(false, anchorX);
+
+    if (name === "flat") {
+      return {
+        ball: { x: 50.0, y: 35.0 },
+        offense: [
+          { x: 47.0, y: 22 }, { x: 47.5, y: 27 }, { x: 47.5, y: 32 },
+          { x: 45.0, y: 17 }, { x: 45.0, y: 40 }, { x: 44.5, y: 12 },
+          { x: 44.5, y: 46 }, { x: 44.0, y: 35 }, { x: 50.0, y: 33.2 },
+          { x: 42.0, y: 41.5 }, { x: 37.0, y: 9 },  { x: 39.5, y: 49 },
+          { x: 37.5, y: 55.5 }, { x: 35.5, y: 62 }, { x: 29.0, y: 36 }
+        ],
+        defense: [
+          { x: 59.0, y: 9 },  { x: 59.0, y: 14 }, { x: 59.0, y: 19 },
+          { x: 59.0, y: 24 }, { x: 59.0, y: 29 }, { x: 59.0, y: 34 },
+          { x: 59.0, y: 39 }, { x: 59.0, y: 44 }, { x: 59.0, y: 49 },
+          { x: 59.0, y: 54 }, { x: 59.0, y: 59 }, { x: 59.0, y: 64 },
+          { x: 68.0, y: 22 }, { x: 68.0, y: 48 }, { x: 84.0, y: 35 }
+        ]
+      };
+    }
+
+    // Default: Kickoff
+    return {
+      ball: { x: 60.0, y: 35.0 },
+      offense: [
+        { x: 55, y: 10 }, { x: 55, y: 17 }, { x: 55, y: 24 },
+        { x: 55, y: 31 }, { x: 55, y: 39 }, { x: 55, y: 46 },
+        { x: 55, y: 53 }, { x: 55, y: 60 }, { x: 49.5, y: 28 },
+        { x: 49.5, y: 36 }, { x: 47, y: 12 }, { x: 46, y: 45 },
+        { x: 45, y: 54 }, { x: 43, y: 62 }, { x: 33, y: 35 }
+      ],
+      defense: [
+        { x: 72, y: 12 }, { x: 72, y: 20 }, { x: 72, y: 28 },
+        { x: 72, y: 35 }, { x: 72, y: 42 }, { x: 72, y: 50 },
+        { x: 72, y: 58 }, { x: 80, y: 15 }, { x: 80, y: 25 },
+        { x: 80, y: 35 }, { x: 80, y: 45 }, { x: 80, y: 55 },
+        { x: 92, y: 18 }, { x: 92, y: 52 }, { x: 98, y: 35 }
+      ]
+    };
+  }
+
+  function initTokens(formationName) {
+    const f = getFormationPositions(formationName);
+    tokens = [];
+    tokens.push({ id: "ball", kind: "ball", num: 0, x: f.ball.x, y: f.ball.y, tx: f.ball.x, ty: f.ball.y });
+    for (let i = 0; i < 15; i++) {
+      tokens.push({
+        id: "p" + (i + 1),
+        kind: "offense",
+        num: i + 1,
+        x: f.offense[i].x,
+        y: f.offense[i].y,
+        tx: f.offense[i].x,
+        ty: f.offense[i].y
+      });
+    }
+    for (let i = 0; i < 15; i++) {
+      tokens.push({
+        id: "d" + i,
+        kind: "defense",
+        num: i + 1,
+        x: f.defense[i].x,
+        y: f.defense[i].y,
+        tx: f.defense[i].x,
+        ty: f.defense[i].y
+      });
+    }
+    resolveCollisions(null, 12);
+    for (const t of tokens) { t.tx = t.x; t.ty = t.y; }
+    phases = [captureSnapshot()];
+    updatePhaseLabel();
+  }
+
+  function applyFormation(name) {
+    currentFormation = name;
+    const currentBall = tokens.find(function(t) { return t.kind === "ball"; });
+    const markX = currentBall ? currentBall.x : 60.0;
+    const f = getFormationPositions(name, markX);
+    passAnim = null;
+    ballCarrierId = f.carrierId || null;
+    for (const t of tokens) {
+      if (t.kind === "ball") {
+        t.tx = f.ball.x; t.ty = f.ball.y;
+      } else if (t.kind === "offense") {
+        t.tx = f.offense[t.num - 1].x; t.ty = f.offense[t.num - 1].y;
+      } else {
+        t.tx = f.defense[t.num - 1].x; t.ty = f.defense[t.num - 1].y;
+      }
+    }
+    isPlaying = false;
+    playTone(440, 0.09, "triangle", 0.05);
+    const labelMap = {
+      kickoff: "Kickoff",
+      scrum_middle: "Scrum Middle",
+      scrum_left: "Scrum Left",
+      scrum_right: "Scrum Right",
+      lineout_left: "Lineout Left",
+      lineout_right: "Lineout Right",
+      flat: "Flat Attack"
+    };
+    showToast("Formation: " + (labelMap[name] || name));
+  }
+
+  function resolveCollisions(moverToken, iterations) {
+    const iters = iterations || 6;
+    const minX = 2.4, maxX = WORLD_W - 2.4;
+    const minY = 2.4, maxY = WORLD_H - 2.4;
+    const players = tokens.filter(function(t) { return t.kind !== "ball"; });
+    const hostMode = (activeRole === 0);
+
+    for (let k = 0; k < iters; k++) {
+      for (let i = 0; i < players.length; i++) {
+        const a = players[i];
+        for (let j = i + 1; j < players.length; j++) {
+          const b = players[j];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy);
+          if (dist < MIN_PLAYER_DIST) {
+            if (dist < 0.001) {
+              dx = 1; dy = 0; dist = 1;
+            }
+            const overlap = MIN_PLAYER_DIST - dist;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            if (!hostMode && moverToken) {
+              // Numbered player CANNOT push any other player or defender — push ONLY the mover back
+              if (a === moverToken) {
+                a.x -= nx * overlap;
+                a.y -= ny * overlap;
+              } else if (b === moverToken) {
+                b.x += nx * overlap;
+                b.y += ny * overlap;
+              }
+            } else if (a === moverToken) {
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+            } else if (b === moverToken) {
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+            } else {
+              a.x -= nx * overlap * 0.5;
+              a.y -= ny * overlap * 0.5;
+              b.x += nx * overlap * 0.5;
+              b.y += ny * overlap * 0.5;
+            }
+            a.x = Math.max(minX, Math.min(maxX, a.x));
+            a.y = Math.max(minY, Math.min(maxY, a.y));
+            b.x = Math.max(minX, Math.min(maxX, b.x));
+            b.y = Math.max(minY, Math.min(maxY, b.y));
+          }
+        }
+      }
+    }
+    for (const p of players) {
+      if (p !== moverToken || !hostMode) {
+        p.tx = p.x;
+        p.ty = p.y;
+      }
+    }
+  }
+
+  function captureSnapshot() {
+    const snap = {};
+    for (const t of tokens) {
+      snap[t.id] = { x: t.x, y: t.y };
+    }
+    return snap;
+  }
+
+  function updatePhaseLabel() {
+    document.getElementById("phaseLabel").textContent = "Phases: " + phases.length;
+  }
+
+  function canControl(token) {
+    if (activeRole === 0) return true; // Host controls all pieces (ball, offense, defense)
+    if (activeRole > 0) return token.kind === "offense" && token.num === activeRole;
+    return token.kind === "defense" && token.num === -activeRole;
+  }
+
+  // Coordinate transforms (automatically vertical on portrait phones!)
+  function resizeCanvas() {
+    const rect = boardWrap.getBoundingClientRect();
+    const pad = 6;
+    const availW = Math.max(200, rect.width - pad * 2);
+    const availH = Math.max(200, rect.height - pad * 2);
+    if (viewMode === "portrait") {
+      isPortrait = true;
+    } else if (viewMode === "landscape") {
+      isPortrait = false;
+    } else {
+      isPortrait = availH > availW * 1.02;
+    }
+
+    const pitchW = isPortrait ? WORLD_H : WORLD_W;
+    const pitchH = isPortrait ? WORLD_W : WORLD_H;
+    const aspect = pitchW / pitchH;
+    let cw = availW;
+    let ch = cw / aspect;
+    if (ch > availH) {
+      ch = availH;
+      cw = ch * aspect;
+    }
+    dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.style.width = cw + "px";
+    canvas.style.height = ch + "px";
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    view.w = cw;
+    view.h = ch;
+    view.scale = cw / pitchW;
+    draw();
+  }
+
+  function clientToWorld(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const wx = isPortrait ? (WORLD_W - py / view.scale) : (px / view.scale);
+    const wy = isPortrait ? (px / view.scale) : (py / view.scale);
+    return {
+      x: Math.max(1.8, Math.min(WORLD_W - 1.8, wx)),
+      y: Math.max(1.8, Math.min(WORLD_H - 1.8, wy))
+    };
+  }
+
+  function findTokenAt(wx, wy) {
+    // Check ball first so it's always easy to grab
+    const sorted = tokens.slice().sort(function(a, b) {
+      return (a.kind === "ball" ? -1 : 1) - (b.kind === "ball" ? -1 : 1);
+    });
+    const hitRadius = 2.9;
+    for (const t of sorted) {
+      const dx = t.x - wx;
+      const dy = t.y - wy;
+      if (Math.hypot(dx, dy) <= hitRadius) return t;
+    }
+    return null;
+  }
+
+  // Rendering
+  function drawPitch() {
+    const s = view.scale;
+    // Mowed grass stripes
+    const stripes = 12;
+    const stripeW = WORLD_W / stripes;
+    for (let i = 0; i < stripes; i++) {
+      ctx.fillStyle = (i % 2 === 0) ? "#1e7a3c" : "#1a6e35";
+      ctx.fillRect(i * stripeW * s, 0, stripeW * s + 1, WORLD_H * s);
+    }
+
+    // Subtle in-goal shading
+    ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+    ctx.fillRect(0, 0, IN_GOAL * s, WORLD_H * s);
+    ctx.fillRect((WORLD_W - IN_GOAL) * s, 0, IN_GOAL * s, WORLD_H * s);
+
+    // Try zone subtle diagonals / labels
+    ctx.save();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+    ctx.font = "800 " + Math.max(10, Math.round(3.6 * s)) + "px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.save();
+    ctx.translate(5 * s, (WORLD_H / 2) * s);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("IN-GOAL", 0, 0);
+    ctx.restore();
+    ctx.save();
+    ctx.translate((WORLD_W - 5) * s, (WORLD_H / 2) * s);
+    ctx.rotate(Math.PI / 2);
+    ctx.fillText("TRY ZONE", 0, 0);
+    ctx.restore();
+    ctx.restore();
+
+    // Pitch white lines
+    ctx.strokeStyle = "rgba(255,255,255,0.88)";
+    ctx.lineWidth = Math.max(1.2, 0.28 * s);
+
+    // Outer boundary
+    ctx.strokeRect(1.2 * s, 1.2 * s, (WORLD_W - 2.4) * s, (WORLD_H - 2.4) * s);
+
+    // Solid vertical lines: Try lines, 22m, Halfway
+    const solidX = [10, 32, 60, 88, 110];
+    solidX.forEach(function(xm) {
+      ctx.beginPath();
+      ctx.moveTo(xm * s, 1.2 * s);
+      ctx.lineTo(xm * s, (WORLD_H - 1.2) * s);
+      ctx.stroke();
+    });
+
+    // Dashed vertical lines: 5m and 10m
+    ctx.save();
+    ctx.setLineDash([1.6 * s, 1.6 * s]);
+    ctx.strokeStyle = "rgba(255,255,255,0.62)";
+    const dashX = [15, 50, 70, 105];
+    dashX.forEach(function(xm) {
+      ctx.beginPath();
+      ctx.moveTo(xm * s, 1.2 * s);
+      ctx.lineTo(xm * s, (WORLD_H - 1.2) * s);
+      ctx.stroke();
+    });
+
+    // Horizontal 5m and 15m tramlines
+    [6.2, 16.2, WORLD_H - 16.2, WORLD_H - 6.2].forEach(function(ym) {
+      ctx.beginPath();
+      ctx.moveTo(10 * s, ym * s);
+      ctx.lineTo(110 * s, ym * s);
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // Center spot
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(60 * s, 35 * s, Math.max(2.2, 0.45 * s), 0, Math.PI * 2);
+    ctx.fill();
+
+    // Line numbers (22, 10, 50)
+    ctx.fillStyle = "rgba(255,255,255,0.62)";
+    ctx.font = "700 " + Math.max(9, Math.round(1.9 * s)) + "px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    [[32, "22"], [50, "10"], [60, "50"], [70, "10"], [88, "22"]].forEach(function(item) {
+      ctx.save();
+      ctx.translate(item[0] * s, 3.8 * s);
+      if (isPortrait) ctx.rotate(Math.PI / 2);
+      ctx.fillText(item[1], 0, 0);
+      ctx.restore();
+    });
+
+    // Goalposts on both try lines
+    ctx.fillStyle = "#f8fafc";
+    [10, 110].forEach(function(gx) {
+      [32.2, 37.8].forEach(function(gy) {
+        ctx.beginPath();
+        ctx.arc(gx * s, gy * s, Math.max(2.5, 0.55 * s), 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+  }
+
+  function drawArrow(a) {
+    const s = view.scale;
+    const x1 = a.x1 * s, y1 = a.y1 * s;
+    const x2 = a.x2 * s, y2 = a.y2 * s;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    if (len < 6) return;
+
+    ctx.save();
+    ctx.strokeStyle = a.color;
+    ctx.fillStyle = a.color;
+    ctx.lineWidth = Math.max(2.2, 0.42 * s);
+    ctx.lineCap = "round";
+
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    const headLen = Math.max(8, 1.8 * s);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+    ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawOffenseFigurine(px, py, r, num, isMine, hasBall) {
+    // Classic upright blue rugby kit (jersey + white collar/cuffs + blue shorts)
+    ctx.save();
+    ctx.translate(px, py);
+    // Keep figurine upright relative to the viewer in both Landscape and Vertical modes
+    if (isPortrait) ctx.rotate(Math.PI / 2);
+
+    const k = r * 1.12;
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, k * 1.05, k * 0.85, k * 0.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Highlight halo for active player or ball carrier
+    if (isMine || hasBall) {
+      ctx.strokeStyle = hasBall ? "#fbbf24" : "#fde047";
+      ctx.lineWidth = Math.max(2.2, k * 0.14);
+      ctx.beginPath();
+      ctx.ellipse(0, k * 0.06, k * 1.25, k * 1.22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Blue shorts (lower half)
+    ctx.fillStyle = "#1e40af";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1.0, k * 0.06);
+    ctx.beginPath();
+    ctx.moveTo(-k * 0.56, k * 0.28);
+    ctx.lineTo(k * 0.56, k * 0.28);
+    ctx.lineTo(k * 0.66, k * 0.96);
+    ctx.lineTo(k * 0.08, k * 0.96);
+    ctx.lineTo(0, k * 0.68);
+    ctx.lineTo(-k * 0.08, k * 0.96);
+    ctx.lineTo(-k * 0.66, k * 0.96);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Blue jersey torso + short angled sleeves
+    ctx.fillStyle = "#2563eb";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1.1, k * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(-k * 0.28, -k * 0.88); // left collar
+    ctx.lineTo(k * 0.28, -k * 0.88);  // right collar
+    ctx.lineTo(k * 0.72, -k * 0.72);  // right shoulder
+    ctx.lineTo(k * 1.04, -k * 0.26);  // right sleeve outer
+    ctx.lineTo(k * 0.68, -k * 0.06);  // right sleeve inner
+    ctx.lineTo(k * 0.58, -k * 0.28);  // right armpit
+    ctx.lineTo(k * 0.56, k * 0.30);   // right waist
+    ctx.lineTo(-k * 0.56, k * 0.30);  // left waist
+    ctx.lineTo(-k * 0.58, -k * 0.28); // left armpit
+    ctx.lineTo(-k * 0.68, -k * 0.06); // left sleeve inner
+    ctx.lineTo(-k * 1.04, -k * 0.26); // left sleeve outer
+    ctx.lineTo(-k * 0.72, -k * 0.72); // left shoulder
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // White collar trim
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = Math.max(1.6, k * 0.12);
+    ctx.beginPath();
+    ctx.arc(0, -k * 0.88, k * 0.24, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    // Bold sleeve cuff trims
+    ctx.strokeStyle = "#93c5fd";
+    ctx.lineWidth = Math.max(1.5, k * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(-k * 1.01, -k * 0.25);
+    ctx.lineTo(-k * 0.69, -k * 0.07);
+    ctx.moveTo(k * 1.01, -k * 0.25);
+    ctx.lineTo(k * 0.69, -k * 0.07);
+    ctx.stroke();
+
+    // Bold jersey number centered on the shirt back
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 " + Math.max(9, Math.round(k * 0.86)) + "px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(num), 0, -k * 0.22);
+
+    ctx.restore();
+  }
+
+  function drawDefender(px, py, r, num, isHighlighted) {
+    ctx.save();
+    ctx.translate(px, py);
+
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath();
+    ctx.arc(0, r * 0.16, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isHighlighted) {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = Math.max(2.2, r * 0.2);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.22, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#dc2626";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = Math.max(1.5, r * 0.12);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    if (isPortrait) ctx.rotate(Math.PI / 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 " + Math.max(9, Math.round(r * 1.0)) + "px Inter, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(num), 0, r * 0.04);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawBall(px, py, r, isHighlighted) {
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-0.42);
+
+    ctx.fillStyle = "rgba(0,0,0,0.34)";
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.22, r * 0.85, r * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (isHighlighted) {
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = Math.max(2.2, r * 0.2);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.15, r * 0.82, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Brown oval leather ball
+    ctx.fillStyle = "#92400e";
+    ctx.strokeStyle = "#fef3c7";
+    ctx.lineWidth = Math.max(1.3, r * 0.12);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.88, r * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // White laces
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = Math.max(1.0, r * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.34, 0);
+    ctx.lineTo(r * 0.34, 0);
+    ctx.stroke();
+    for (let i = -2; i <= 2; i++) {
+      const lx = i * r * 0.12;
+      ctx.beginPath();
+      ctx.moveTo(lx, -r * 0.13);
+      ctx.lineTo(lx, r * 0.13);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, view.w, view.h);
+    if (isPortrait) {
+      ctx.translate(0, WORLD_W * view.scale);
+      ctx.rotate(-Math.PI / 2);
+    }
+
+    drawPitch();
+
+    for (const a of arrows) drawArrow(a);
+    if (activeArrow) drawArrow(activeArrow);
+
+    const r = Math.max(9.5, 2.05 * view.scale);
+
+    // Draw defense first, then offense, then ball on top
+    for (const t of tokens) {
+      if (t.kind === "defense") {
+        const isMyDef = (activeRole === -t.num) || (selectedToken === t);
+        drawDefender(t.x * view.scale, t.y * view.scale, r, t.num, isMyDef);
+      }
+    }
+    for (const t of tokens) {
+      if (t.kind === "offense") {
+        const isMine = (activeRole === t.num) || (selectedToken === t);
+        drawOffenseFigurine(t.x * view.scale, t.y * view.scale, r, t.num, isMine, ballCarrierId === t.id);
+      }
+    }
+    for (const t of tokens) {
+      if (t.kind === "ball") {
+        drawBall(t.x * view.scale, t.y * view.scale, r * 0.92, selectedToken === t || draggingToken === t);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // Smooth animation loop (formation transitions, phase playback, keyboard movement)
+  let lastTime = 0;
+  function tick(now) {
+    const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+    lastTime = now;
+
+    // Keyboard movement (arrows or WASD) on selected token or default role token
+    const moveTarget = selectedToken || (activeRole > 0
+      ? tokens.find(function(t) { return t.kind === "offense" && t.num === activeRole; })
+      : (activeRole < 0
+        ? tokens.find(function(t) { return t.kind === "defense" && t.num === -activeRole; })
+        : tokens.find(function(t) { return t.kind === "ball"; })));
+
+    if (moveTarget && !isPlaying && canControl(moveTarget)) {
+      let kx = 0, ky = 0;
+      if (keys.ArrowLeft || keys.KeyA) kx -= 1;
+      if (keys.ArrowRight || keys.KeyD) kx += 1;
+      if (keys.ArrowUp || keys.KeyW) ky -= 1;
+      if (keys.ArrowDown || keys.KeyS) ky += 1;
+      if (kx !== 0 || ky !== 0) {
+        const mag = Math.hypot(kx, ky);
+        const speed = 22; // meters per second
+        const wxDir = isPortrait ? (-ky / mag) : (kx / mag);
+        const wyDir = isPortrait ? (kx / mag) : (ky / mag);
+        moveTarget.x = Math.max(2.4, Math.min(WORLD_W - 2.4, moveTarget.x + wxDir * speed * dt));
+        moveTarget.y = Math.max(2.4, Math.min(WORLD_H - 2.4, moveTarget.y + wyDir * speed * dt));
+        moveTarget.tx = moveTarget.x;
+        moveTarget.ty = moveTarget.y;
+        if (moveTarget.kind !== "ball") resolveCollisions(moveTarget, 5);
+      }
+    }
+
+    // Phase replay interpolation
+    if (isPlaying && phases.length >= 2) {
+      const elapsed = now - playStartTime;
+      const seg = Math.floor(elapsed / SEGMENT_MS);
+      if (seg >= phases.length - 1) {
+        const last = phases[phases.length - 1];
+        for (const t of tokens) {
+          t.x = last[t.id].x; t.y = last[t.id].y;
+          t.tx = t.x; t.ty = t.y;
+        }
+        isPlaying = false;
+        showToast("Play complete!");
+      } else {
+        const alpha = (elapsed % SEGMENT_MS) / SEGMENT_MS;
+        const ease = alpha < 0.5 ? 2 * alpha * alpha : 1 - Math.pow(-2 * alpha + 2, 2) / 2;
+        const from = phases[seg];
+        const to = phases[seg + 1];
+        for (const t of tokens) {
+          t.x = from[t.id].x + (to[t.id].x - from[t.id].x) * ease;
+          t.y = from[t.id].y + (to[t.id].y - from[t.id].y) * ease;
+          t.tx = t.x; t.ty = t.y;
+        }
+      }
+    } else if (!draggingToken) {
+      // Gentle lerp toward formation target
+      let movedAny = false;
+      for (const t of tokens) {
+        if (t.kind === "ball" && (ballCarrierId || passAnim)) continue;
+        const dx = t.tx - t.x;
+        const dy = t.ty - t.y;
+        if (Math.abs(dx) > 0.02 || Math.abs(dy) > 0.02) {
+          const factor = Math.min(1, dt * 10);
+          t.x += dx * factor;
+          t.y += dy * factor;
+          movedAny = true;
+        }
+      }
+      if (movedAny) resolveCollisions(null, 3);
+    }
+
+    // Animate ball pass or keep ball stuck to its carrier
+    const ballTok = tokens.find(function(t) { return t.kind === "ball"; });
+    if (ballTok && draggingToken !== ballTok && !isPlaying) {
+      if (passAnim) {
+        const target = tokens.find(function(t) { return t.id === passAnim.toId; });
+        const p = Math.min(1, (now - passAnim.start) / passAnim.duration);
+        const ease = 1 - Math.pow(1 - p, 3);
+        if (target) {
+          ballTok.x = passAnim.fromX + (target.x + 1.65 - passAnim.fromX) * ease;
+          ballTok.y = passAnim.fromY + (target.y + 0.55 - passAnim.fromY) * ease;
+          ballTok.tx = ballTok.x;
+          ballTok.ty = ballTok.y;
+        }
+        if (p >= 1) {
+          ballCarrierId = passAnim.toId;
+          passAnim = null;
+          playTone(620, 0.05, "sine", 0.04);
+        }
+      } else if (ballCarrierId) {
+        const carrier = tokens.find(function(t) { return t.id === ballCarrierId; });
+        if (carrier) {
+          // Stick cleanly to carrier's hand/hip side
+          ballTok.x = Math.max(1.8, Math.min(WORLD_W - 1.8, carrier.x + (isPortrait ? 1.75 : 1.75)));
+          ballTok.y = Math.max(1.8, Math.min(WORLD_H - 1.8, carrier.y + (isPortrait ? 0.45 : 0.45)));
+          ballTok.tx = ballTok.x;
+          ballTok.ty = ballTok.y;
+        }
+      }
+    }
+
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  // Pointer Events (unified mouse + phone touch)
+  canvas.addEventListener("pointerdown", function(e) {
+    ensureAudio();
+    canvas.setPointerCapture(e.pointerId);
+    const pt = clientToWorld(e.clientX, e.clientY);
+
+    if (tool === "draw") {
+      activeArrow = { x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y, color: arrowColor };
+      return;
+    }
+
+    pointerDownClient = { x: e.clientX, y: e.clientY };
+    pointerMovedPx = 0;
+    pendingPassTarget = null;
+
+    const hit = findTokenAt(pt.x, pt.y);
+    if (!hit) return;
+
+    // Track potential click-to-pass target (Host or Offense only)
+    if (hit.kind === "offense" && activeRole >= 0) {
+      pendingPassTarget = hit;
+    }
+
+    // If a numbered player is selected, they can ONLY drag their own piece
+    if (!canControl(hit)) {
+      if (hit.kind === "offense" && activeRole >= 0 && hit.id !== ballCarrierId) {
+        // Allow quick tap to pass even though they cannot drag this teammate!
+        pendingPassTarget = hit;
+      } else if (hit.kind === "ball" && ballCarrierId) {
+        showToast(activeRole < 0 ? "Only Host or Offense can move the ball" : "Ball is stuck — tap another blue player to pass!");
+      } else {
+        showToast("Only Host can move other players or defenders");
+      }
+      return;
+    }
+
+    isPlaying = false;
+    draggingToken = hit;
+    selectedToken = hit;
+    dragOffset.x = hit.x - pt.x;
+    dragOffset.y = hit.y - pt.y;
+    canvas.classList.add("dragging");
+    playTone(hit.kind === "ball" ? 520 : 340, 0.05, "sine", 0.04);
+    updateSelectedHint();
+  });
+
+  canvas.addEventListener("pointermove", function(e) {
+    const pt = clientToWorld(e.clientX, e.clientY);
+    if (pointerDownClient) {
+      pointerMovedPx = Math.max(
+        pointerMovedPx,
+        Math.hypot(e.clientX - pointerDownClient.x, e.clientY - pointerDownClient.y)
+      );
+    }
+    if (tool === "draw" && activeArrow) {
+      activeArrow.x2 = pt.x;
+      activeArrow.y2 = pt.y;
+      return;
+    }
+    if (draggingToken) {
+      // Only Host can drag the ball off a player once stuck
+      if (draggingToken.kind === "ball" && ballCarrierId && activeRole === 0 && pointerMovedPx >= 6) {
+        ballCarrierId = null;
+        passAnim = null;
+      }
+      draggingToken.x = Math.max(2.4, Math.min(WORLD_W - 2.4, pt.x + dragOffset.x));
+      draggingToken.y = Math.max(2.4, Math.min(WORLD_H - 2.4, pt.y + dragOffset.y));
+      draggingToken.tx = draggingToken.x;
+      draggingToken.ty = draggingToken.y;
+      if (draggingToken.kind !== "ball") resolveCollisions(draggingToken, 6);
+      throttledSendMove(draggingToken, draggingToken.kind === "ball" && activeRole === 0);
+    }
+  });
+
+  function passBallTo(target) {
+    const b = tokens.find(function(t) { return t.kind === "ball"; });
+    if (!b || !target || target.kind !== "offense") return;
+    if (target.id === ballCarrierId) return;
+    passAnim = {
+      fromX: b.x,
+      fromY: b.y,
+      toId: target.id,
+      start: performance.now(),
+      duration: 280
+    };
+    wsSend({ type: "pass", toId: target.id });
+    selectedToken = target;
+    playTone(540, 0.08, "triangle", 0.05);
+    showToast("Pass → #" + target.num + " " + RUGBY_POSITIONS[target.num]);
+    updateSelectedHint();
+  }
+
+  function endPointer() {
+    if (tool === "draw" && activeArrow) {
+      if (Math.hypot(activeArrow.x2 - activeArrow.x1, activeArrow.y2 - activeArrow.y1) >= 2.2) {
+        arrows.push(activeArrow);
+        wsSend({ type: "add_arrow", arrow: activeArrow });
+        playTone(620, 0.05, "triangle", 0.03);
+      }
+      activeArrow = null;
+      pointerDownClient = null;
+      return;
+    }
+
+    // Quick tap/click (no drag) on another offensive player passes the ball immediately!
+    if (pendingPassTarget && pointerMovedPx < 10) {
+      if (pendingPassTarget.id !== ballCarrierId) {
+        passBallTo(pendingPassTarget);
+      }
+    }
+
+    // Host dragging ball near an offensive player sticks it to them
+    if (draggingToken && draggingToken.kind === "ball" && pointerMovedPx >= 6) {
+      let closest = null;
+      let bestDist = 3.6;
+      for (const t of tokens) {
+        if (t.kind === "offense") {
+          const d = Math.hypot(t.x - draggingToken.x, t.y - draggingToken.y);
+          if (d < bestDist) {
+            bestDist = d;
+            closest = t;
+          }
+        }
+      }
+      if (closest) {
+        ballCarrierId = closest.id;
+        wsSend({ type: "stick_ball", carrierId: closest.id });
+        playTone(620, 0.05, "sine", 0.04);
+        showToast("Ball stuck to #" + closest.num + " — tap another blue player to pass!");
+      } else {
+        wsSend({ type: "move", id: draggingToken.id, x: draggingToken.x, y: draggingToken.y, detachBall: true });
+      }
+    } else if (draggingToken) {
+      wsSend({ type: "move", id: draggingToken.id, x: draggingToken.x, y: draggingToken.y });
+    }
+
+    draggingToken = null;
+    pointerDownClient = null;
+    pendingPassTarget = null;
+    canvas.classList.remove("dragging");
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+
+  // Keyboard listeners
+  window.addEventListener("keydown", function(e) {
+    if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    keys[e.code] = true;
+    if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) {
+      e.preventDefault();
+    }
+  });
+  window.addEventListener("keyup", function(e) {
+    keys[e.code] = false;
+  });
+
+  // UI Role & Toolbar Wiring
+  function updateRoleUI() {
+    const badge = document.getElementById("roleBadge");
+    if (activeRole === 0) {
+      badge.textContent = "Coach (Ball + Defense 1–15)";
+      badge.className = "role-badge coach";
+    } else if (activeRole > 0) {
+      badge.textContent = "Offense #" + activeRole + " · " + RUGBY_POSITIONS[activeRole];
+      badge.className = "role-badge";
+    } else {
+      badge.textContent = "Defense #" + (-activeRole) + " · " + RUGBY_POSITIONS[-activeRole];
+      badge.className = "role-badge defense";
+    }
+    updateSelectedHint();
+  }
+
+  function updateSelectedHint() {
+    const el = document.getElementById("selectedHint");
+    if (selectedToken) {
+      if (selectedToken.kind === "ball") el.textContent = "Selected: Ball (drag or arrows/WASD)";
+      else if (selectedToken.kind === "defense") el.textContent = "Selected: Defense #" + selectedToken.num + " (" + RUGBY_POSITIONS[selectedToken.num] + ")";
+      else el.textContent = "Selected: Player #" + selectedToken.num + " (" + RUGBY_POSITIONS[selectedToken.num] + ")";
+    } else {
+      el.textContent = activeRole === 0
+        ? "Drag any piece or use arrows/WASD"
+        : (activeRole > 0
+          ? "Your blue figurine (#" + activeRole + ") has the gold ring"
+          : "Your red circle (#" + (-activeRole) + ") has the gold ring");
+    }
+  }
+
+  // Build Jersey Pickers inside Waiting Room modal
+  const jerseyGrid = document.getElementById("jerseyGrid");
+  const defJerseyGrid = document.getElementById("defJerseyGrid");
+  const coachCard = document.getElementById("coachCard");
+  const jerseyButtons = [];
+  const defJerseyButtons = [];
+
+  function clearRoleSelection() {
+    coachCard.classList.remove("selected");
+    jerseyButtons.forEach(function(b) { b.classList.remove("selected"); });
+    defJerseyButtons.forEach(function(b) { b.classList.remove("selected"); });
+  }
+
+  for (let i = 1; i <= 15; i++) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "jersey-btn";
+    btn.innerHTML = '<span class="jersey-num">' + i + '</span><span class="jersey-pos">' + RUGBY_POSITIONS[i] + '</span>';
+    btn.addEventListener("click", function() {
+      activeRole = i;
+      selectedToken = tokens.find(function(t) { return t.kind === "offense" && t.num === i; }) || null;
+      clearRoleSelection();
+      btn.classList.add("selected");
+      wsSend({ type: "claim_role", role: i });
+      updateRoleUI();
+      playTone(460, 0.06, "sine", 0.04);
+    });
+    jerseyGrid.appendChild(btn);
+    jerseyButtons.push(btn);
+
+    const dbtn = document.createElement("button");
+    dbtn.type = "button";
+    dbtn.className = "jersey-btn def-btn";
+    dbtn.innerHTML = '<span class="jersey-num">' + i + '</span><span class="jersey-pos">' + RUGBY_POSITIONS[i] + '</span>';
+    dbtn.addEventListener("click", function() {
+      activeRole = -i;
+      selectedToken = tokens.find(function(t) { return t.kind === "defense" && t.num === i; }) || null;
+      clearRoleSelection();
+      dbtn.classList.add("selected");
+      wsSend({ type: "claim_role", role: -i });
+      updateRoleUI();
+      playTone(390, 0.06, "sine", 0.04);
+    });
+    defJerseyGrid.appendChild(dbtn);
+    defJerseyButtons.push(dbtn);
+  }
+
+  coachCard.addEventListener("click", function() {
+    activeRole = 0;
+    selectedToken = tokens.find(function(t) { return t.kind === "ball"; }) || null;
+    clearRoleSelection();
+    coachCard.classList.add("selected");
+    wsSend({ type: "claim_role", role: 0 });
+    updateRoleUI();
+    playTone(540, 0.07, "sine", 0.04);
+  });
+
+  document.getElementById("startFieldBtn").addEventListener("click", function() {
+    ensureAudio();
+    document.getElementById("lobbyOverlay").classList.add("hidden");
+    const msg = activeRole === 0
+      ? "Host mode: move all pieces"
+      : (activeRole > 0
+        ? "Offense #" + activeRole + " — tap another blue player to pass"
+        : "Defense #" + (-activeRole) + " — drag your red circle");
+    showToast(msg);
+  });
+
+  document.getElementById("openLobbyBtn").addEventListener("click", function() {
+    document.getElementById("lobbyOverlay").classList.remove("hidden");
+  });
+
+  const toolMoveBtn = document.getElementById("toolMoveBtn");
+  const toolDrawBtn = document.getElementById("toolDrawBtn");
+  function setTool(nextTool) {
+    tool = nextTool;
+    toolMoveBtn.classList.toggle("active", tool === "move");
+    toolDrawBtn.classList.toggle("active", tool === "draw");
+    canvas.classList.toggle("drawing", tool === "draw");
+  }
+  toolMoveBtn.addEventListener("click", function() { setTool("move"); });
+  toolDrawBtn.addEventListener("click", function() { setTool("draw"); });
+
+  document.querySelectorAll(".color-swatch").forEach(function(sw) {
+    sw.addEventListener("click", function() {
+      document.querySelectorAll(".color-swatch").forEach(function(s) { s.classList.remove("active"); });
+      sw.classList.add("active");
+      arrowColor = sw.dataset.color;
+      setTool("draw");
+    });
+  });
+
+  document.getElementById("undoArrowBtn").addEventListener("click", function() {
+    if (arrows.length > 0) {
+      arrows.pop();
+      wsSend({ type: "undo_arrow" });
+      playTone(280, 0.05, "sine", 0.03);
+    }
+  });
+
+  document.getElementById("clearArrowsBtn").addEventListener("click", function() {
+    arrows = [];
+    wsSend({ type: "clear_arrows" });
+    showToast("Arrows cleared");
+  });
+
+
+
+  const viewToggleBtn = document.getElementById("viewToggleBtn");
+  viewToggleBtn.addEventListener("click", function() {
+    if (viewMode === "auto") {
+      viewMode = isPortrait ? "landscape" : "portrait";
+    } else if (viewMode === "portrait") {
+      viewMode = "landscape";
+    } else {
+      viewMode = "portrait";
+    }
+    viewToggleBtn.textContent = "View: " + (viewMode === "portrait" ? "Vertical" : "Landscape");
+    viewToggleBtn.classList.toggle("active", true);
+    resizeCanvas();
+    showToast("Pitch view: " + (viewMode === "portrait" ? "Vertical" : "Landscape"));
+  });
+
+
+
+  const muteBtn = document.getElementById("muteBtn");
+  muteBtn.addEventListener("click", function() {
+    soundOn = !soundOn;
+    muteBtn.textContent = "Sound: " + (soundOn ? "On" : "Off");
+    muteBtn.classList.toggle("active", !soundOn);
+  });
+
+  // Phase recorder
+  document.getElementById("savePhaseBtn").addEventListener("click", function() {
+    phases.push(captureSnapshot());
+    wsSend({ type: "save_phase" });
+    updatePhaseLabel();
+    playTone(580, 0.08, "triangle", 0.05);
+    showToast("Saved Phase " + phases.length);
+  });
+
+  document.getElementById("playPhaseBtn").addEventListener("click", function() {
+    if (phases.length < 2) {
+      showToast("Move players and tap + Save Phase first");
+      return;
+    }
+    isPlaying = true;
+    playStartTime = performance.now();
+    wsSend({ type: "play_phases" });
+    playTone(520, 0.08, "triangle", 0.05);
+    showToast("Replaying " + phases.length + " phases...");
+  });
+
+  document.getElementById("resetPhaseBtn").addEventListener("click", function() {
+    isPlaying = false;
+    phases = [captureSnapshot()];
+    wsSend({ type: "reset_phases" });
+    updatePhaseLabel();
+    showToast("Phases reset to current board");
+  });
+
+
+  // Live 31-player WebSocket multiplayer client
+  let ws = null;
+  let myClientId = null;
+  let roleOwners = {};
+  let lastSendTs = 0;
+
+  function wsSend(payload) {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify(payload));
+    }
+  }
+
+  function applyRoleAvailability() {
+    const coachTakenBy = roleOwners["0"];
+    const coachTakenOther = Boolean(coachTakenBy && coachTakenBy !== myClientId);
+    coachCard.classList.toggle("taken", coachTakenOther);
+    coachCard.disabled = coachTakenOther;
+
+    for (let i = 1; i <= 15; i++) {
+      const oOwner = roleOwners[String(i)];
+      const oTaken = Boolean(oOwner && oOwner !== myClientId);
+      const ob = jerseyButtons[i - 1];
+      ob.classList.toggle("taken", oTaken);
+      ob.disabled = oTaken;
+
+      const dOwner = roleOwners[String(-i)];
+      const dTaken = Boolean(dOwner && dOwner !== myClientId);
+      const db = defJerseyButtons[i - 1];
+      db.classList.toggle("taken", dTaken);
+      db.disabled = dTaken;
+    }
+  }
+
+  function connectMultiplayer() {
+    if (location.protocol !== "http:" && location.protocol !== "https:") return;
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const params = new URLSearchParams(location.search);
+    const room = params.get("room") || "MAIN";
+    const url = proto + "//" + location.host + "/?room=" + encodeURIComponent(room);
+    try {
+      ws = new WebSocket(url);
+    } catch (e) {
+      return;
+    }
+    const badge = document.getElementById("onlineBadge");
+    ws.addEventListener("open", function() {
+      badge.style.color = "#34d399";
+    });
+    ws.addEventListener("close", function() {
+      badge.textContent = "Offline";
+      badge.style.color = "#f87171";
+    });
+    ws.addEventListener("message", function(ev) {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+
+      if (msg.type === "init") {
+        myClientId = msg.clientId;
+        roleOwners = msg.roleOwners || {};
+        ballCarrierId = msg.ballCarrierId || null;
+        arrows = msg.arrows || [];
+        phases = msg.phases && msg.phases.length ? msg.phases : phases;
+        updatePhaseLabel();
+        for (const id of Object.keys(msg.tokens || {})) {
+          const srcT = msg.tokens[id];
+          const local = tokens.find(function(t) { return t.id === id; });
+          if (local) {
+            local.x = srcT.x; local.y = srcT.y;
+            local.tx = srcT.x; local.ty = srcT.y;
+          }
+        }
+        badge.textContent = "Live: " + (msg.playerCount || 1) + "/31";
+        applyRoleAvailability();
+      } else if (msg.type === "roles") {
+        roleOwners = msg.roleOwners || {};
+        badge.textContent = "Live: " + (msg.playerCount || 1) + "/31";
+        applyRoleAvailability();
+      } else if (msg.type === "role_confirmed") {
+        activeRole = msg.role;
+        updateRoleUI();
+        applyRoleAvailability();
+      } else if (msg.type === "moved") {
+        const local = tokens.find(function(t) { return t.id === msg.id; });
+        if (local && local !== draggingToken) {
+          local.x = msg.x; local.y = msg.y;
+          local.tx = msg.x; local.ty = msg.y;
+        }
+        if ("ballCarrierId" in msg) ballCarrierId = msg.ballCarrierId;
+      } else if (msg.type === "ball_carrier") {
+        ballCarrierId = msg.carrierId;
+      } else if (msg.type === "passed") {
+        passAnim = {
+          fromX: msg.fromX,
+          fromY: msg.fromY,
+          toId: msg.toId,
+          start: performance.now(),
+          duration: 280
+        };
+        playTone(540, 0.08, "triangle", 0.05);
+      } else if (msg.type === "arrows") {
+        arrows = msg.arrows || [];
+      } else if (msg.type === "phases") {
+        phases = msg.phases || [];
+        updatePhaseLabel();
+      } else if (msg.type === "play_phases") {
+        if (msg.phases && msg.phases.length >= 2) {
+          phases = msg.phases;
+          isPlaying = true;
+          playStartTime = performance.now();
+          playTone(520, 0.08, "triangle", 0.05);
+        }
+      } else if (msg.type === "error") {
+        showToast(msg.message || "Action blocked");
+      }
+    });
+  }
+
+  function throttledSendMove(tok, detachBall) {
+    const now = performance.now();
+    if (now - lastSendTs < 24) return;
+    lastSendTs = now;
+    wsSend({ type: "move", id: tok.id, x: tok.x, y: tok.y, detachBall: Boolean(detachBall) });
+  }
+
+  // Boot
+  window.addEventListener("resize", resizeCanvas);
+  window.addEventListener("load", function() {
+    initTokens("kickoff");
+    ballCarrierId = "p9"; // ball starts with #9 so players can pass right away
+    updateRoleUI();
+    resizeCanvas();
+    connectMultiplayer();
+    requestAnimationFrame(tick);
+  });
+})();
+</script>
+</body>
+</html>
