@@ -240,6 +240,46 @@ wss.on("connection", (ws, req) => {
       broadcast(roomKey, { type: "play_phases", phases: state.phases });
       return;
     }
+
+    if (msg.type === "leave_role") {
+      if (ws.role !== null && state.roleOwners[String(ws.role)] === ws.clientId) {
+        delete state.roleOwners[String(ws.role)];
+        ws.role = null;
+        ws.send(JSON.stringify({ type: "role_cleared" }));
+        sendRoleUpdate(roomKey, state);
+      }
+      return;
+    }
+
+    if (msg.type === "reset_room") {
+      // Only Host (or anyone if no Host is currently connected) can reset the whole room
+      const hasHost = Boolean(state.roleOwners["0"]);
+      if (hasHost && ws.role !== 0) {
+        ws.send(JSON.stringify({ type: "error", message: "Only the Host can reset the room while a Host is active." }));
+        return;
+      }
+      const fresh = createInitialState();
+      state.tokens = fresh.tokens;
+      state.ballCarrierId = fresh.ballCarrierId;
+      state.arrows = [];
+      state.phases = fresh.phases;
+      state.roleOwners = {};
+      for (const client of wss.clients) {
+        if (client.readyState === 1 && client.roomKey === roomKey) {
+          client.role = null;
+        }
+      }
+      broadcast(roomKey, {
+        type: "room_reset",
+        tokens: state.tokens,
+        ballCarrierId: state.ballCarrierId,
+        arrows: state.arrows,
+        phases: state.phases,
+        roleOwners: state.roleOwners,
+        playerCount: countClients(roomKey)
+      });
+      return;
+    }
   });
 
   ws.on("close", () => {

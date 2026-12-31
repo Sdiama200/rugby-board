@@ -462,7 +462,11 @@
 
     <div class="modal-footer">
       <div class="hint-text"><strong>Host</strong> can move all pieces. Numbered players move only their own figurine and tap another blue player to pass.</div>
-      <button id="startFieldBtn" class="btn primary" style="padding:10px 18px;font-size:13px;">Enter Field</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="leaveRoleBtn" class="btn" type="button" style="padding:9px 12px;font-size:12px;">Leave My Spot</button>
+        <button id="resetRoomBtn" class="btn danger" type="button" style="padding:9px 12px;font-size:12px;">Reset Room</button>
+        <button id="startFieldBtn" class="btn primary" style="padding:10px 18px;font-size:13px;">Enter Field</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1898,6 +1902,32 @@
           playStartTime = performance.now();
           playTone(520, 0.08, "triangle", 0.05);
         }
+      } else if (msg.type === "role_cleared") {
+        clearRoleSelection();
+        activeRole = 0;
+        updateRoleUI();
+        applyRoleAvailability();
+        showToast("You freed your spot — pick any open role.");
+      } else if (msg.type === "room_reset") {
+        roleOwners = msg.roleOwners || {};
+        ballCarrierId = msg.ballCarrierId || "p9";
+        arrows = [];
+        phases = msg.phases || [];
+        updatePhaseLabel();
+        for (const id of Object.keys(msg.tokens || {})) {
+          const srcT = msg.tokens[id];
+          const local = tokens.find(function(t) { return t.id === id; });
+          if (local) {
+            local.x = srcT.x; local.y = srcT.y;
+            local.tx = srcT.x; local.ty = srcT.y;
+          }
+        }
+        badge.textContent = "Live: " + (msg.playerCount || 1) + "/31";
+        clearRoleSelection();
+        selectedToken = null;
+        applyRoleAvailability();
+        document.getElementById("lobbyOverlay").classList.remove("hidden");
+        showToast("Room reset — all spots are open!");
       } else if (msg.type === "error") {
         showToast(msg.message || "Action blocked");
       }
@@ -1910,6 +1940,27 @@
     lastSendTs = now;
     wsSend({ type: "move", id: tok.id, x: tok.x, y: tok.y, detachBall: Boolean(detachBall) });
   }
+
+  document.getElementById("leaveRoleBtn").addEventListener("click", function() {
+    if (ws && ws.readyState === 1) {
+      wsSend({ type: "leave_role" });
+    } else {
+      clearRoleSelection();
+      showToast("Spot cleared");
+    }
+  });
+
+  document.getElementById("resetRoomBtn").addEventListener("click", function() {
+    if (ws && ws.readyState === 1) {
+      wsSend({ type: "reset_room" });
+    } else {
+      initTokens("kickoff");
+      ballCarrierId = "p9";
+      arrows = [];
+      clearRoleSelection();
+      showToast("Board reset");
+    }
+  });
 
   // Boot
   window.addEventListener("resize", resizeCanvas);
